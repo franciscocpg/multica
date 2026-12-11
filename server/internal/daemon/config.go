@@ -70,6 +70,8 @@ const (
 	DefaultWorkspaceSyncMaxBackoff              = 30 * time.Minute
 	DefaultHealthPort                           = 19514
 	DefaultMaxConcurrentTasks                   = 20
+	DefaultRepoCacheGitStallTimeout             = 5 * time.Minute
+	DefaultRepoCacheGitTimeout                  = 2 * time.Hour
 	DefaultGCInterval                           = 2 * time.Hour
 	DefaultGCTTL                                = 24 * time.Hour          // 1 day — AI-coding issues rarely stay open long
 	DefaultGCCompletedTaskTTL                   = 14 * 24 * time.Hour     // 14 days — bound completed issue-task env retention on every server; see the MULTICA_GC_COMPLETED_TASK_TTL comment in LoadConfig
@@ -177,6 +179,8 @@ type Config struct {
 	WSClaimPollInterval            time.Duration // upper bound for healthy WS batch-claim safety polls; actual sleeps use downward-only jitter
 	HeartbeatInterval              time.Duration
 	AgentTimeout                   time.Duration
+	RepoCacheGitStallTimeout       time.Duration
+	RepoCacheGitTimeout            time.Duration
 	CodexSemanticInactivityTimeout time.Duration
 	// CodexFirstTurnNoProgressTimeout is an explicit override for the Codex
 	// first-turn no-progress ceiling (MULTICA_CODEX_FIRST_TURN_TIMEOUT). 0 means
@@ -677,6 +681,20 @@ func LoadConfig(overrides Overrides) (Config, error) {
 		gcRepoMaintenancePruneAge = DefaultGCRepoMaintenancePruneAge
 	}
 	repoCachePartialClone := boolFromEnv("MULTICA_REPO_PARTIAL_CLONE", DefaultRepoCachePartialClone)
+	repoCacheGitStallTimeout, err := durationFromEnv("MULTICA_REPO_GIT_STALL_TIMEOUT", DefaultRepoCacheGitStallTimeout)
+	if err != nil {
+		return Config{}, err
+	}
+	if repoCacheGitStallTimeout <= 0 {
+		repoCacheGitStallTimeout = DefaultRepoCacheGitStallTimeout
+	}
+	repoCacheGitTimeout, err := durationFromEnv("MULTICA_REPO_GIT_TIMEOUT", DefaultRepoCacheGitTimeout)
+	if err != nil {
+		return Config{}, err
+	}
+	if repoCacheGitTimeout <= 0 {
+		repoCacheGitTimeout = DefaultRepoCacheGitTimeout
+	}
 	gcArtifactPatterns := patternsFromEnv("MULTICA_GC_ARTIFACT_PATTERNS", DefaultGCArtifactPatterns)
 
 	// Auto-update config: default -> env override -> CLI override.
@@ -734,6 +752,8 @@ func LoadConfig(overrides Overrides) (Config, error) {
 		GCRepoMaintenanceEnabled:        gcRepoMaintenanceEnabled,
 		GCRepoMaintenancePruneAge:       gcRepoMaintenancePruneAge,
 		RepoCachePartialClone:           repoCachePartialClone,
+		RepoCacheGitStallTimeout:        repoCacheGitStallTimeout,
+		RepoCacheGitTimeout:             repoCacheGitTimeout,
 		GCCodexSessionTTL:               gcCodexSessionTTL,
 		GCClaudeSessionTTL:              gcClaudeSessionTTL,
 		GCHermesMemoryTTL:               gcHermesMemoryTTL,

@@ -184,7 +184,13 @@ type Cache struct {
 	// repo. Separate repos are independent and run concurrently.
 	repoLocks    sync.Map // barePath -> *repoLock
 	caMu         sync.Mutex
+	extraCA      []byte
 	partialClone atomic.Bool
+	gitStall     atomic.Int64
+	gitCeiling   atomic.Int64
+	now          func() time.Time
+	failuresMu   sync.Mutex
+	failures     map[string]*urlFailure
 }
 
 // ErrRepoBusy means a foreground checkout could not acquire its repository
@@ -327,6 +333,21 @@ func (c *Cache) SetPartialClone(enabled bool) {
 	c.partialClone.Store(enabled)
 }
 
+func (c *Cache) SetGitStallTimeout(timeout time.Duration) {
+	c.gitStall.Store(int64(timeout))
+}
+
+func (c *Cache) SetGitTimeout(timeout time.Duration) {
+	c.gitCeiling.Store(int64(timeout))
+}
+
+func (c *Cache) withNetworkLimits(ctx context.Context) context.Context {
+	return withNetworkLimits(ctx, networkLimits{
+		stall:   time.Duration(c.gitStall.Load()),
+		ceiling: time.Duration(c.gitCeiling.Load()),
+	})
+}
+
 // PartialCloneEnabled reports whether new bare clones request `--filter=blob:none`.
 func (c *Cache) PartialCloneEnabled() bool {
 	return c.partialClone.Load()
@@ -415,6 +436,7 @@ func (c *Cache) SyncContext(ctx context.Context, workspaceID string, repos []Rep
 		return fmt.Errorf("create workspace cache dir: %w", err)
 	}
 
+	ctx = c.withNetworkLimits(ctx)
 	var firstErr error
 	for _, repo := range repos {
 		if err := ctx.Err(); err != nil {
@@ -426,6 +448,14 @@ func (c *Cache) SyncContext(ctx context.Context, workspaceID string, repos []Rep
 		unlock, err := c.lockRepoURLContext(ctx, workspaceID, repo.URL)
 		if err != nil {
 			return err
+		}
+		if err := c.syncBackoff(repo.URL); err != nil {
+			unlock()
+			c.logger.Debug("repo cache: skipping repository in backoff", "url", repo.URL, "error", err)
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
 		}
 		barePath, err := c.prepareBarePathContext(ctx, workspaceID, repo.URL)
 		if err != nil {
@@ -440,19 +470,23 @@ func (c *Cache) SyncContext(ctx context.Context, workspaceID string, repos []Rep
 			c.logger.Info("repo cache: fetching", "url", repo.URL, "path", barePath)
 			c.configureRepoCABundleLogged(ctx, barePath)
 			if err := gitFetchContext(ctx, barePath); err != nil {
-				c.logger.Warn("repo cache: fetch failed", "url", repo.URL, "error", err)
+				c.handleNetworkFailure(ctx, repo.URL, "fetch", slog.LevelWarn, err)
 				if firstErr == nil {
 					firstErr = err
 				}
+			} else {
+				c.recordNetworkSuccess(repo.URL)
 			}
 		} else {
 			// Not cached — bare clone.
 			c.logger.Info("repo cache: cloning", "url", repo.URL, "path", barePath, "partial_clone", c.partialClone.Load())
 			if err := gitCloneBareWithOptionsContext(ctx, repo.URL, barePath, c.partialClone.Load(), c.logger); err != nil {
-				c.logger.Error("repo cache: clone failed", "url", repo.URL, "error", err)
+				c.handleNetworkFailure(ctx, repo.URL, "clone", slog.LevelError, err)
 				if firstErr == nil {
 					firstErr = err
 				}
+			} else {
+				c.recordNetworkSuccess(repo.URL)
 			}
 		}
 		unlock()
@@ -609,7 +643,7 @@ func (c *Cache) WithRepoMaintenance(ctx context.Context, barePath string, fn fun
 // Fetch runs `git fetch origin` on a cached bare clone to get latest refs.
 func (c *Cache) Fetch(barePath string) error {
 	return c.WithRepoLock(barePath, func() error {
-		return gitFetch(barePath)
+		return gitFetchContext(c.withNetworkLimits(context.Background()), barePath)
 	})
 }
 
@@ -736,8 +770,8 @@ func gitCloneBareContext(ctx context.Context, url, dest string) error {
 
 func gitCloneBareWithOptionsContext(ctx context.Context, url, dest string, partialClone bool, logger *slog.Logger) error {
 	if partialClone {
-		args := append(caCloneArgs(), "clone", "--bare", "--filter="+partialCloneFilter, url, dest)
-		out, err := runGitCombinedOutputContext(ctx, args...)
+		args := append(caCloneArgs(), "clone", "--bare", "--progress", "--filter="+partialCloneFilter, url, dest)
+		out, err := runGitNetworkCombinedOutputContext(ctx, args...)
 		if err != nil {
 			os.RemoveAll(dest)
 			if ctx.Err() == nil && isPartialCloneUnsupportedOutput(string(out)) {
@@ -764,8 +798,8 @@ func gitCloneBareWithOptionsContext(ctx context.Context, url, dest string, parti
 }
 
 func gitCloneBareFullContext(ctx context.Context, url, dest string) error {
-	args := append(caCloneArgs(), "clone", "--bare", url, dest)
-	if out, err := runGitCombinedOutputContext(ctx, args...); err != nil {
+	args := append(caCloneArgs(), "clone", "--bare", "--progress", url, dest)
+	if out, err := runGitNetworkCombinedOutputContext(ctx, args...); err != nil {
 		// Clean up partial clone.
 		os.RemoveAll(dest)
 		return fmt.Errorf("git clone --bare: %s: %w", strings.TrimSpace(string(out)), err)
@@ -851,7 +885,7 @@ func runGitFetch(barePath string) error {
 }
 
 func runGitFetchContext(ctx context.Context, barePath string) error {
-	if out, err := runGitCombinedOutputContext(ctx, "-C", barePath, "fetch", "--prune", "origin"); err != nil {
+	if out, err := runGitNetworkCombinedOutputContext(ctx, "-C", barePath, "fetch", "--prune", "--progress", "origin"); err != nil {
 		return fmt.Errorf("git fetch: %s: %w", strings.TrimSpace(string(out)), err)
 	}
 	return nil
@@ -1052,7 +1086,7 @@ func (c *Cache) CreateWorktreeContext(ctx context.Context, params WorktreeParams
 	// never collide with the refs/heads/agent/* branches that worktree creation
 	// locks in this same bare repo.
 	var fetchErr string
-	if err := gitFetchContext(ctx, barePath); err != nil {
+	if err := gitFetchContext(c.withNetworkLimits(ctx), barePath); err != nil {
 		if ctx.Err() != nil {
 			return nil, context.Cause(ctx)
 		}
