@@ -1899,3 +1899,33 @@ func TestApplyOpenclawOverride_CLITimeout(t *testing.T) {
 		}
 	})
 }
+
+func TestLoadConfig_RepoCacheSyncConcurrency(t *testing.T) {
+	stageFakeAgent(t)
+	redirectTestHome(t, t.TempDir())
+	t.Setenv("SHELL", filepath.Join(t.TempDir(), "missing-shell"))
+
+	for _, tc := range []struct {
+		env  string
+		want int
+	}{
+		{env: "", want: DefaultRepoCacheSyncConcurrency},
+		{env: "5", want: 5},
+		{env: "0", want: DefaultRepoCacheSyncConcurrency},
+		{env: "-1", want: DefaultRepoCacheSyncConcurrency},
+	} {
+		t.Setenv("MULTICA_REPO_SYNC_CONCURRENCY", tc.env)
+		cfg, err := LoadConfig(Overrides{ServerURL: "http://localhost:0", WorkspacesRoot: t.TempDir()})
+		if err != nil {
+			t.Fatalf("LoadConfig with MULTICA_REPO_SYNC_CONCURRENCY=%q: %v", tc.env, err)
+		}
+		if cfg.RepoCacheSyncConcurrency != tc.want {
+			t.Errorf("MULTICA_REPO_SYNC_CONCURRENCY=%q: RepoCacheSyncConcurrency = %d, want %d", tc.env, cfg.RepoCacheSyncConcurrency, tc.want)
+		}
+	}
+
+	t.Setenv("MULTICA_REPO_SYNC_CONCURRENCY", "many")
+	if _, err := LoadConfig(Overrides{ServerURL: "http://localhost:0", WorkspacesRoot: t.TempDir()}); err == nil {
+		t.Fatal("LoadConfig accepted a non-integer MULTICA_REPO_SYNC_CONCURRENCY")
+	}
+}

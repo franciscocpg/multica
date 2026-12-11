@@ -185,7 +185,13 @@ type Cache struct {
 	repoLocks    sync.Map // barePath -> *repoLock
 	caMu         sync.Mutex
 	partialClone atomic.Bool
+	cloneLocks   sync.Map
+	networkSlots atomic.Pointer[chan struct{}]
+	cloneBare    func(ctx context.Context, url, dest string, partialClone bool, logger *slog.Logger) error
+	fetchBare    func(ctx context.Context, barePath string) error
 }
+
+const defaultSyncConcurrency = 2
 
 // ErrRepoBusy means a foreground checkout could not acquire its repository
 // within the caller's bounded wait. Callers that advertised retry support can
@@ -317,7 +323,68 @@ func (l *repoLock) cancelMaintenanceAndWait() {
 
 // New creates a new repo cache rooted at the given directory.
 func New(root string, logger *slog.Logger) *Cache {
-	return &Cache{root: root, logger: logger, renameCache: os.Rename}
+	c := &Cache{
+		root:        root,
+		logger:      logger,
+		renameCache: os.Rename,
+		cloneBare:   gitCloneBareWithOptionsContext,
+		fetchBare:   gitFetchContext,
+	}
+	c.SetSyncConcurrency(defaultSyncConcurrency)
+	return c
+}
+
+func (c *Cache) SetSyncConcurrency(n int) {
+	if n <= 0 {
+		n = defaultSyncConcurrency
+	}
+	slots := make(chan struct{}, n)
+	c.networkSlots.Store(&slots)
+}
+
+func (c *Cache) acquireNetworkSlot(ctx context.Context) (release func(), err error) {
+	if err := ctx.Err(); err != nil {
+		return nil, context.Cause(ctx)
+	}
+	slots := *c.networkSlots.Load()
+	select {
+	case slots <- struct{}{}:
+		return func() { <-slots }, nil
+	case <-ctx.Done():
+		return nil, context.Cause(ctx)
+	}
+}
+
+func (c *Cache) cloneLockForURL(repoURL string) *repoLock {
+	key := bareDirName(repoURL)
+	if l, ok := c.cloneLocks.Load(key); ok {
+		return l.(*repoLock)
+	}
+	actual, _ := c.cloneLocks.LoadOrStore(key, newRepoLock())
+	return actual.(*repoLock)
+}
+
+func (c *Cache) cloneFromNetworkContext(ctx context.Context, repoURL, barePath string) error {
+	cloneLock := c.cloneLockForURL(repoURL)
+	if err := cloneLock.LockContext(ctx); err != nil {
+		return err
+	}
+	defer cloneLock.Unlock()
+	release, err := c.acquireNetworkSlot(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	return c.cloneBare(ctx, repoURL, barePath, c.partialClone.Load(), c.logger)
+}
+
+func (c *Cache) fetchFromNetworkContext(ctx context.Context, barePath string) error {
+	release, err := c.acquireNetworkSlot(ctx)
+	if err != nil {
+		return err
+	}
+	defer release()
+	return c.fetchBare(ctx, barePath)
 }
 
 // SetPartialClone configures whether newly cloned bare caches attempt
@@ -402,7 +469,9 @@ func (c *Cache) CancelMaintenance() {
 // Per-repo mutation serializes against CreateWorktree on the same bare path
 // via lockForRepo. Different repos run sequentially within a single Sync call
 // but concurrent Sync calls (different workspaces, or the same workspace
-// re-synced while checkouts are running) do not block each other.
+// re-synced while checkouts are running) do not block each other's repo locks.
+// Their network clones and fetches share the cache-wide limit set by
+// SetSyncConcurrency, and only one workspace clones a given URL at a time.
 func (c *Cache) Sync(workspaceID string, repos []RepoInfo) error {
 	return c.SyncContext(context.Background(), workspaceID, repos)
 }
@@ -439,7 +508,7 @@ func (c *Cache) SyncContext(ctx context.Context, workspaceID string, repos []Rep
 			// Already cached — fetch latest.
 			c.logger.Info("repo cache: fetching", "url", repo.URL, "path", barePath)
 			c.configureRepoCABundleLogged(ctx, barePath)
-			if err := gitFetchContext(ctx, barePath); err != nil {
+			if err := c.fetchFromNetworkContext(ctx, barePath); err != nil {
 				c.logger.Warn("repo cache: fetch failed", "url", repo.URL, "error", err)
 				if firstErr == nil {
 					firstErr = err
@@ -448,7 +517,7 @@ func (c *Cache) SyncContext(ctx context.Context, workspaceID string, repos []Rep
 		} else {
 			// Not cached — bare clone.
 			c.logger.Info("repo cache: cloning", "url", repo.URL, "path", barePath, "partial_clone", c.partialClone.Load())
-			if err := gitCloneBareWithOptionsContext(ctx, repo.URL, barePath, c.partialClone.Load(), c.logger); err != nil {
+			if err := c.cloneFromNetworkContext(ctx, repo.URL, barePath); err != nil {
 				c.logger.Error("repo cache: clone failed", "url", repo.URL, "error", err)
 				if firstErr == nil {
 					firstErr = err

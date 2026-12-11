@@ -328,6 +328,7 @@ API key와 base URL이 모두 비어 있으면 이 레이어가 꺼지고 업스
 | `MULTICA_GC_REPO_PRUNE_AGE` | `7d` | bare 저장소 유지 보수 시 `git reflog expire`와 `git gc --prune`에 적용되는 만료 기간 |
 | `MULTICA_REPO_PARTIAL_CLONE` | `true` | 새 bare 저장소 캐시에 `--filter=blob:none` 부분 클론을 사용할지(원격 미지원 시 전체 클론으로 자동 폴백) |
 | `MULTICA_REPO_PREFETCH` | `auto` | 워크스페이스 감시를 시작할 때 데몬이 동기화할 저장소. `auto`는 해당 워크스페이스에 이미 캐시된 저장소만 가져오고, `eager`는 워크스페이스 저장소 목록 전체를 클론하며, `off`는 아무것도 동기화하지 않음. 나머지 저장소는 실행이 처음 필요로 할 때 클론 |
+| `MULTICA_REPO_SYNC_CONCURRENCY` | `2` | 모든 워크스페이스를 합쳐 네트워크로 동시에 실행하는 저장소 캐시 클론과 가져오기의 최대 개수. 같은 저장소를 두 워크스페이스가 동시에 네트워크에서 클론하지 않습니다. `0` 이하의 값은 기본값을 사용합니다 |
 | `MULTICA_GC_CODEX_SESSION_TTL` | `14d` | 사용하지 않은 Codex 세션 기록을 삭제하기까지의 시간. `0`이면 삭제하지 않음 |
 | `MULTICA_GC_HERMES_SESSION_TTL` | `14d` | 사용하지 않은 Hermes 세션 기록을 삭제하기까지의 시간. `0`이면 삭제하지 않음 |
 | `MULTICA_GC_HERMES_MEMORY_TTL` | `90d` | 사용하지 않은 Hermes 메모리를 삭제하기까지의 시간. `0`이면 삭제하지 않음 |
