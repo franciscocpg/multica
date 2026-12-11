@@ -885,6 +885,8 @@ func New(cfg Config, logger *slog.Logger) *Daemon {
 	repoCache := repocache.New(cacheRoot, logger)
 	repoCache.SetPartialClone(cfg.RepoCachePartialClone)
 	repoCache.SetSyncConcurrency(cfg.RepoCacheSyncConcurrency)
+	repoCache.SetGitStallTimeout(cfg.RepoCacheGitStallTimeout)
+	repoCache.SetGitTimeout(cfg.RepoCacheGitTimeout)
 	d := &Daemon{
 		cfg:                         cfg,
 		client:                      client,

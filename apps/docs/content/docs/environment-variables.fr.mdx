@@ -326,6 +326,8 @@ Le daemon nettoie régulièrement les répertoires des exécutions, les caches d
 | `MULTICA_REPO_PARTIAL_CLONE` | `true` | Cloner les nouveaux caches de dépôt nus avec `--filter=blob:none` (avec repli automatique sur un clone complet si le serveur distant ne prend pas en charge le filtrage) |
 | `MULTICA_REPO_PREFETCH` | `auto` | Dépôts que le daemon synchronise lorsqu'il commence à suivre un espace de travail : `auto` ne met à jour que ceux déjà en cache pour cet espace de travail, `eager` clone toute la liste de dépôts de l'espace de travail, `off` ne synchronise rien. Les autres dépôts sont clonés la première fois qu'une exécution en a besoin |
 | `MULTICA_REPO_SYNC_CONCURRENCY` | `2` | Nombre maximal de clones et de mises à jour du cache de dépôts exécutés en même temps sur le réseau, tous espaces de travail confondus. Un même dépôt n'est jamais cloné par le réseau pour deux espaces de travail à la fois. Une valeur `0` ou négative utilise la valeur par défaut |
+| `MULTICA_REPO_GIT_STALL_TIMEOUT` | `5m` | Arrête un clone ou un fetch du cache de dépôts qui n'a signalé aucune progression pendant cette durée. Un clone ou un fetch qui continue de progresser n'est pas arrêté |
+| `MULTICA_REPO_GIT_TIMEOUT` | `2h` | Durée maximale d'un clone ou d'un fetch du cache de dépôts, même s'il signale encore une progression |
 | `MULTICA_GC_CODEX_SESSION_TTL` | `14d` | Durée d'inutilisation avant suppression des historiques de session Codex ; `0` les conserve |
 | `MULTICA_GC_HERMES_SESSION_TTL` | `14d` | Durée d'inutilisation avant suppression des historiques de session Hermes ; `0` les conserve |
 | `MULTICA_GC_HERMES_MEMORY_TTL` | `90d` | Durée d'inutilisation avant suppression de la mémoire Hermes ; `0` la conserve |

@@ -409,6 +409,8 @@ Daemon behavior is configured via flags or environment variables:
 | Repo cache partial clone (`--filter=blob:none`) | — | `MULTICA_REPO_PARTIAL_CLONE` | `true` (auto-falls back to full clone when unsupported) |
 | Repo prefetch when a workspace starts being watched | — | `MULTICA_REPO_PREFETCH` | `auto` (fetch only repos already cached for that workspace; `eager` clones the whole workspace repo list; `off` syncs nothing; other repos clone when a run first needs them) |
 | Repo cache network concurrency (clones and fetches, all workspaces) | — | `MULTICA_REPO_SYNC_CONCURRENCY` | `2` (one network clone per repository at a time; `0` or below uses the default) |
+| Repo cache clone/fetch stall timeout | — | `MULTICA_REPO_GIT_STALL_TIMEOUT` | `5m` (no progress output for this long stops the clone or fetch) |
+| Repo cache clone/fetch time limit | — | `MULTICA_REPO_GIT_TIMEOUT` | `2h` (applies even while progress is reported) |
 | GC Codex session TTL (`~/.codex/multica-sessions/`) | — | `MULTICA_GC_CODEX_SESSION_TTL` | `336h` (14d; set `0` to disable) |
 | GC Claude orphan transcript TTL (`~/.claude/projects/`) | — | `MULTICA_GC_CLAUDE_SESSION_TTL` | `336h` (14d; set `0` to disable) |
 | GC Hermes memory TTL (per-agent `memories/`) | — | `MULTICA_GC_HERMES_MEMORY_TTL` | `2160h` (90d; set `0` to disable) |
