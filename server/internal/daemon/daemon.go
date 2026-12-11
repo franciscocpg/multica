@@ -4432,7 +4432,7 @@ func (d *Daemon) ensureRepoReady(ctx context.Context, workspaceID, repoURL strin
 		return registeredURL, nil
 	}
 
-	syncErr := d.syncWorkspaceReposContext(ctx, workspaceID, resp.Repos)
+	syncErr := d.syncWorkspaceReposContext(ctx, workspaceID, []RepoData{workspaceRepoToSync(resp.Repos, registeredURL)})
 	if err := ctx.Err(); err != nil {
 		return "", context.Cause(ctx)
 	}
@@ -4827,7 +4827,7 @@ func (d *Daemon) syncWorkspacesFromAPI(ctx context.Context, reconcileProfiles bo
 
 		d.applyGitCACerts(resp.CACerts)
 		if d.repoCache != nil && len(resp.Repos) > 0 {
-			go d.syncWorkspaceRepos(id, resp.Repos)
+			go d.prefetchRegisteredWorkspaceRepos(id, resp.Repos)
 		}
 
 		// Tell the server about any tasks the previous daemon process was

@@ -326,6 +326,7 @@ API key 與 base URL 都為空時，這一層關閉，不會發出任何上游�
 | `MULTICA_REPO_SYNC_CONCURRENCY` | `2` | 所有工作區合計，同時透過網路執行的倉庫快取克隆和拉取的最大數量。同一個倉庫不會同時為兩個工作區從網路克隆。`0` 或更小的值使用預設值 |
 | `MULTICA_REPO_GIT_STALL_TIMEOUT` | `5m` | 倉庫快取的克隆或拉取連續這麼久沒有進度輸出時終止；一直有進度的克隆或拉取不會被終止 |
 | `MULTICA_REPO_GIT_TIMEOUT` | `2h` | 單次倉庫快取克隆或拉取的時間上限，即使仍有進度也會終止 |
+| `MULTICA_REPO_PREFETCH` | `auto` | 開始追蹤工作區時守護程序同步哪些倉庫：`auto` 只拉取該工作區已快取的倉庫，`eager` 克隆工作區的整個倉庫清單，`off` 不同步。其他倉庫在執行第一次需要時再克隆 |
 | `MULTICA_GC_CODEX_SESSION_TTL` | `14d` | Codex 會話記錄多久未使用後刪除；`0` 表示不刪 |
 | `MULTICA_GC_CLAUDE_SESSION_TTL` | `14d` | 對應 Multica 任務目錄已刪除的 Claude Code 孤立專案記錄（`~/.claude/projects/` 或 `$CLAUDE_CONFIG_DIR/projects/`）多久未使用後刪除；`0` 表示不刪 |
 | `MULTICA_GC_HERMES_SESSION_TTL` | `14d` | Hermes 會話記錄多久未使用後刪除；`0` 表示不刪 |
