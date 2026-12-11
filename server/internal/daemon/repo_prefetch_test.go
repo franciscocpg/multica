@@ -107,7 +107,7 @@ func TestReposToPrefetchAtRegistration(t *testing.T) {
 func TestReposToPrefetchAtRegistrationKeepsRepoData(t *testing.T) {
 	t.Parallel()
 
-	registry := []RepoData{{URL: prefetchCachedURL, Ref: "release", SparsePaths: []string{"docs"}}}
+	registry := []RepoData{{URL: prefetchCachedURL, Ref: "release"}}
 	got := reposToPrefetchAtRegistration(RepoPrefetchAuto, registry, func(string) string { return "/cache/cached.git" })
 	if !reflect.DeepEqual(got, registry) {
 		t.Fatalf("prefetch %+v, want %+v", got, registry)
@@ -222,7 +222,7 @@ func TestEnsureRepoReadyMissSyncsOnlyRequestedRepo(t *testing.T) {
 			WorkspaceID: "ws-1",
 			Repos: []RepoData{
 				{URL: otherURL},
-				{URL: prefetchUncachedURL, Ref: "release", SparsePaths: []string{"docs"}},
+				{URL: prefetchUncachedURL, Ref: "release"},
 				{URL: prefetchCachedURL},
 			},
 			ReposVersion: "v1",
@@ -271,7 +271,7 @@ func TestEnsureRepoReadyMissSyncsTaskOnlyRepo(t *testing.T) {
 func TestWorkspaceRepoToSyncKeepsRegistryEntry(t *testing.T) {
 	t.Parallel()
 
-	entry := RepoData{URL: prefetchUncachedURL, Ref: "release", SparsePaths: []string{"docs"}}
+	entry := RepoData{URL: prefetchUncachedURL, Ref: "release"}
 	registry := []RepoData{{URL: prefetchCachedURL}, entry}
 	if got := workspaceRepoToSync(registry, prefetchUncachedURL); !reflect.DeepEqual(got, entry) {
 		t.Fatalf("workspaceRepoToSync = %+v, want %+v", got, entry)
