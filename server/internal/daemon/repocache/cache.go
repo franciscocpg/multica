@@ -364,12 +364,15 @@ func (c *Cache) cloneLockForURL(repoURL string) *repoLock {
 	return actual.(*repoLock)
 }
 
-func (c *Cache) cloneFromNetworkContext(ctx context.Context, repoURL, barePath string) error {
+func (c *Cache) cloneContext(ctx context.Context, workspaceID, repoURL, barePath string) error {
 	cloneLock := c.cloneLockForURL(repoURL)
 	if err := cloneLock.LockContext(ctx); err != nil {
 		return err
 	}
 	defer cloneLock.Unlock()
+	if c.seedFromSiblingContext(ctx, workspaceID, repoURL, barePath) {
+		return nil
+	}
 	release, err := c.acquireNetworkSlot(ctx)
 	if err != nil {
 		return err
@@ -517,7 +520,7 @@ func (c *Cache) SyncContext(ctx context.Context, workspaceID string, repos []Rep
 		} else {
 			// Not cached — bare clone.
 			c.logger.Info("repo cache: cloning", "url", repo.URL, "path", barePath, "partial_clone", c.partialClone.Load())
-			if err := c.cloneFromNetworkContext(ctx, repo.URL, barePath); err != nil {
+			if err := c.cloneContext(ctx, workspaceID, repo.URL, barePath); err != nil {
 				c.logger.Error("repo cache: clone failed", "url", repo.URL, "error", err)
 				if firstErr == nil {
 					firstErr = err
