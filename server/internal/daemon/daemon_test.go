@@ -5182,6 +5182,7 @@ func TestRegisterTaskReposAllowsProjectOnlyURL(t *testing.T) {
 	// Workspace has zero workspace-bound repos; the project resource gives us
 	// the only repo URL the agent should be able to check out.
 	d.workspaces["ws-1"] = newWorkspaceState("ws-1", nil, "", nil, nil)
+	d.cfg.RepoTaskPrefetch = RepoTaskPrefetchEager
 
 	d.registerTaskRepos("ws-1", "task-project-only", []RepoData{{URL: sourceRepo}})
 
@@ -5230,6 +5231,7 @@ func TestRegisterTaskReposSurvivesWorkspaceRefresh(t *testing.T) {
 		})
 	})
 	d.workspaces["ws-1"] = newWorkspaceState("ws-1", nil, "", nil, nil)
+	d.cfg.RepoTaskPrefetch = RepoTaskPrefetchEager
 	d.registerTaskRepos("ws-1", "task-refresh", []RepoData{{URL: sourceRepo}})
 
 	// Wait for the registration to populate the cache.

@@ -88,6 +88,7 @@ const (
 	DefaultGCRepoMaintenancePruneAge            = 7 * 24 * time.Hour      // 7 days — reflog expiry and `git gc --prune` horizon for bare repo maintenance
 	DefaultRepoCachePartialClone                = true                    // enable `--filter=blob:none` partial bare clones with automatic fallback when unsupported
 	DefaultRepoPrefetch                         = RepoPrefetchAuto
+	DefaultRepoTaskPrefetch                     = RepoTaskPrefetchLazy
 	// DefaultGCTaskTempLegacyTTL is 0 — disabled. Per-task temp dirs left by a
 	// daemon predating the temp dir execution lock carry no liveness signal at
 	// all, and age cannot supply one: a task may legitimately run for weeks
@@ -179,6 +180,7 @@ type Config struct {
 	AutoReloadEnabled              bool                  // restart when the multica binary on disk no longer matches the running version (default: true for CLI-launched daemons)
 	RepoCacheSyncConcurrency       int
 	RepoPrefetch                   RepoPrefetchPolicy
+	RepoTaskPrefetch               RepoTaskPrefetchPolicy
 	PollInterval                   time.Duration
 	WSClaimPollInterval            time.Duration // upper bound for healthy WS batch-claim safety polls; actual sleeps use downward-only jitter
 	HeartbeatInterval              time.Duration
@@ -707,6 +709,7 @@ func LoadConfig(overrides Overrides) (Config, error) {
 		repoCacheGitTimeout = DefaultRepoCacheGitTimeout
 	}
 	repoPrefetch := repoPrefetchPolicyFromEnv(repoPrefetchEnv, DefaultRepoPrefetch)
+	repoTaskPrefetch := repoTaskPrefetchPolicyFromEnv(repoTaskPrefetchEnv, DefaultRepoTaskPrefetch)
 	gcArtifactPatterns := patternsFromEnv("MULTICA_GC_ARTIFACT_PATTERNS", DefaultGCArtifactPatterns)
 
 	// Auto-update config: default -> env override -> CLI override.
@@ -768,6 +771,7 @@ func LoadConfig(overrides Overrides) (Config, error) {
 		RepoCacheGitStallTimeout:        repoCacheGitStallTimeout,
 		RepoCacheGitTimeout:             repoCacheGitTimeout,
 		RepoPrefetch:                    repoPrefetch,
+		RepoTaskPrefetch:                repoTaskPrefetch,
 		GCCodexSessionTTL:               gcCodexSessionTTL,
 		GCClaudeSessionTTL:              gcClaudeSessionTTL,
 		GCHermesMemoryTTL:               gcHermesMemoryTTL,

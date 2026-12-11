@@ -3808,7 +3808,7 @@ func (d *Daemon) registerTaskRepos(workspaceID, taskID string, repos []RepoData)
 		toSync = append(toSync, RepoData{URL: candidate.url})
 	}
 
-	if d.repoCache != nil && len(toSync) > 0 {
+	if d.repoCache != nil && len(toSync) > 0 && d.shouldPrefetchTaskRepos() {
 		// Sync in the background — same shape used at workspace registration.
 		// `ensureRepoReady` reports a meaningful error if the cache isn't ready
 		// yet, so the agent's first checkout will surface a sync failure
@@ -4432,7 +4432,7 @@ func (d *Daemon) ensureRepoReady(ctx context.Context, workspaceID, repoURL strin
 		return registeredURL, nil
 	}
 
-	syncErr := d.syncWorkspaceReposContext(ctx, workspaceID, []RepoData{workspaceRepoToSync(resp.Repos, registeredURL)})
+	syncErr := d.syncRepoDetachedFromCaller(ctx, workspaceID, workspaceRepoToSync(resp.Repos, registeredURL))
 	if err := ctx.Err(); err != nil {
 		return "", context.Cause(ctx)
 	}

@@ -331,6 +331,7 @@ API key와 base URL이 모두 비어 있으면 이 레이어가 꺼지고 업스
 | `MULTICA_REPO_GIT_STALL_TIMEOUT` | `5m` | 저장소 캐시의 클론이나 fetch가 이 시간 동안 진행 상황을 출력하지 않으면 중지. 진행 상황을 계속 출력하는 동안에는 중지하지 않음 |
 | `MULTICA_REPO_GIT_TIMEOUT` | `2h` | 저장소 캐시 클론이나 fetch 한 번의 최대 시간. 진행 중이어도 중지 |
 | `MULTICA_REPO_PREFETCH` | `auto` | 워크스페이스 감시를 시작할 때 데몬이 동기화할 저장소. `auto`는 해당 워크스페이스에 이미 캐시된 저장소만 가져오고, `eager`는 워크스페이스 저장소 목록 전체를 클론하며, `off`는 아무것도 동기화하지 않음. 나머지 저장소는 실행이 처음 필요로 할 때 클론 |
+| `MULTICA_REPO_TASK_PREFETCH` | `lazy` | 실행이 시작될 때 데몬이 클론할 저장소. `lazy`는 미리 아무것도 클론하지 않고, 에이전트가 처음으로 `multica repo checkout`을 실행할 때 해당 저장소를 클론함. `eager`는 실행 프로젝트의 저장소 중 아직 캐시되지 않은 것을 모두 백그라운드에서 클론함 |
 | `MULTICA_GC_CODEX_SESSION_TTL` | `14d` | 사용하지 않은 Codex 세션 기록을 삭제하기까지의 시간. `0`이면 삭제하지 않음 |
 | `MULTICA_GC_CLAUDE_SESSION_TTL` | `14d` | 대응하는 Multica 작업 디렉터리가 사라진 Claude Code 고아 프로젝트 기록(`~/.claude/projects/` 또는 `$CLAUDE_CONFIG_DIR/projects/`)을 삭제하기까지의 미사용 시간. `0`이면 삭제하지 않음 |
 | `MULTICA_GC_HERMES_SESSION_TTL` | `14d` | 사용하지 않은 Hermes 세션 기록을 삭제하기까지의 시간. `0`이면 삭제하지 않음 |

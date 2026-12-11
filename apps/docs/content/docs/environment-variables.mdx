@@ -337,6 +337,7 @@ The daemon periodically cleans up run directories, repository caches, session re
 | `MULTICA_REPO_GIT_STALL_TIMEOUT` | `5m` | Stop a repository cache clone or fetch that has reported no progress for this long. A clone or fetch that keeps reporting progress is not stopped |
 | `MULTICA_REPO_GIT_TIMEOUT` | `2h` | Upper limit for one repository cache clone or fetch, even while it reports progress |
 | `MULTICA_REPO_PREFETCH` | `auto` | Which repositories the daemon syncs when it starts watching a workspace: `auto` fetches only the repositories already cached for that workspace, `eager` clones the whole workspace repository list, `off` syncs nothing. Other repositories are cloned the first time a run needs them |
+| `MULTICA_REPO_TASK_PREFETCH` | `lazy` | Which repositories the daemon clones when a run starts: `lazy` clones nothing up front, and a repository is cloned when the agent first runs `multica repo checkout` for it; `eager` clones every repository of the run's project that is not cached yet, in the background |
 | `MULTICA_GC_CODEX_SESSION_TTL` | `14d` | How long Codex session records stay unused before removal; `0` keeps them |
 | `MULTICA_GC_CLAUDE_SESSION_TTL` | `14d` | How long orphan Claude Code project transcripts under `~/.claude/projects/` (or `$CLAUDE_CONFIG_DIR/projects/`) whose Multica task directory no longer exists stay unused before removal; `0` keeps them |
 | `MULTICA_GC_HERMES_SESSION_TTL` | `14d` | How long Hermes session records stay unused before removal; `0` keeps them |
