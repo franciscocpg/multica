@@ -18,6 +18,9 @@ const (
 
 var ErrSyncBackoff = errors.New("repository sync is backing off after a failure")
 
+// SyncBackoffError is returned instead of running git when a URL failed
+// recently and its retry time has not come yet. It matches ErrSyncBackoff with
+// errors.Is and unwraps to the failure that started the backoff.
 type SyncBackoffError struct {
 	RetryAt   time.Time
 	Permanent bool
