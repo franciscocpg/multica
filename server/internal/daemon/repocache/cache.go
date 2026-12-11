@@ -355,7 +355,10 @@ func (c *Cache) acquireNetworkSlot(ctx context.Context) (release func(), err err
 	}
 }
 
-func (c *Cache) cloneFromNetworkContext(ctx context.Context, repoURL, barePath string) error {
+func (c *Cache) cloneContext(ctx context.Context, workspaceID, repoURL, barePath string) error {
+	if c.seedFromSiblingContext(ctx, workspaceID, repoURL, barePath) {
+		return nil
+	}
 	release, err := c.acquireNetworkSlot(ctx)
 	if err != nil {
 		return err
@@ -508,7 +511,7 @@ func (c *Cache) SyncContext(ctx context.Context, workspaceID string, repos []Rep
 				return err
 			}
 			c.logger.Info("repo cache: cloning", "url", repo.URL, "path", barePath, "partial_clone", c.partialClone.Load())
-			if err := c.cloneFromNetworkContext(ctx, repo.URL, barePath); err != nil {
+			if err := c.cloneContext(ctx, workspaceID, repo.URL, barePath); err != nil {
 				c.logger.Error("repo cache: clone failed", "url", repo.URL, "error", err)
 				if firstErr == nil {
 					firstErr = err
