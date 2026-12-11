@@ -127,6 +127,8 @@ func (o *progressOutput) Write(p []byte) (int, error) {
 			o.line = o.line[:0]
 			o.overwrite = false
 		case '\r':
+			// git redraws a progress line in place with \r, so only the last
+			// version of the line is kept instead of every intermediate counter.
 			o.overwrite = true
 		default:
 			if o.overwrite {
