@@ -328,6 +328,7 @@ Le daemon nettoie régulièrement les répertoires des exécutions, les caches d
 | `MULTICA_REPO_SYNC_CONCURRENCY` | `2` | Nombre maximal de clones et de mises à jour du cache de dépôts exécutés en même temps sur le réseau, tous espaces de travail confondus. Un même dépôt n'est jamais cloné par le réseau pour deux espaces de travail à la fois. Une valeur `0` ou négative utilise la valeur par défaut |
 | `MULTICA_REPO_GIT_STALL_TIMEOUT` | `5m` | Arrête un clone ou un fetch du cache de dépôts qui n'a signalé aucune progression pendant cette durée. Un clone ou un fetch qui continue de progresser n'est pas arrêté |
 | `MULTICA_REPO_GIT_TIMEOUT` | `2h` | Durée maximale d'un clone ou d'un fetch du cache de dépôts, même s'il signale encore une progression |
+| `MULTICA_REPO_TASK_PREFETCH` | `lazy` | Dépôts que le daemon clone au démarrage d'une exécution : `lazy` ne clone rien à l'avance, et un dépôt est cloné la première fois que l'agent lance `multica repo checkout` pour lui ; `eager` clone en arrière-plan tous les dépôts du projet de l'exécution qui ne sont pas encore en cache |
 | `MULTICA_GC_CODEX_SESSION_TTL` | `14d` | Durée d'inutilisation avant suppression des historiques de session Codex ; `0` les conserve |
 | `MULTICA_GC_HERMES_SESSION_TTL` | `14d` | Durée d'inutilisation avant suppression des historiques de session Hermes ; `0` les conserve |
 | `MULTICA_GC_HERMES_MEMORY_TTL` | `90d` | Durée d'inutilisation avant suppression de la mémoire Hermes ; `0` la conserve |

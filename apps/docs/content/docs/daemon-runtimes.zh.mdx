@@ -216,6 +216,8 @@ cd ~/.multica/cursor-mcp-auth/<agent-id>/user-login/workdir && CURSOR_DATA_DIR=~
 
 守护进程在这台电脑上的运行第一次需要某个仓库时才克隆它。开始跟踪一个工作区时，只拉取该工作区已经缓存的仓库（`MULTICA_REPO_PREFETCH=auto`，默认值）。设为 `MULTICA_REPO_PREFETCH=eager` 会在这时克隆工作区列表中的所有仓库，设为 `off` 则跳过这一步。
 
+运行开始时，守护进程不会预先克隆运行所属项目的仓库（`MULTICA_REPO_TASK_PREFETCH=lazy`，默认值）：每个仓库在代理第一次检出时才克隆；即使 `multica repo checkout` 放弃等待，克隆也会继续，下一次检出会直接使用它。设置 `MULTICA_REPO_TASK_PREFETCH=eager` 可在运行开始时就在后台克隆全部仓库。
+
 新缓存目录名采用仓库名中最多 16 个 ASCII 字符加 12 位哈希，避免长远端地址拉长 Windows 上的 Git 元数据路径。同步或检出时，已有缓存若在清理失效记录后没有已注册的 worktree，且目标目录不存在，就会迁移到短名称，保留全部内容，无需重新克隆。仍有 worktree 注册的缓存保留原路径，确保关联检出继续可用。迁移失败时，守护进程会记录警告并继续使用已有缓存，后续操作可重试迁移。
 
 缓存在三个条件同时满足时删除：已经没有工作区或项目引用这个仓库，没有剩余 worktree，并且 30 天内没有运行从它检出。之后需要时会重新克隆。新建缓存默认使用 `--filter=blob:none` 部分克隆（`MULTICA_REPO_PARTIAL_CLONE`，远端不支持时自动回退完整克隆），拉取时执行 `git fetch --prune origin` 及时清理远端已删除分支。清理删掉过期的智能体分支后，守护进程会在该仓库没有活跃 worktree 或本地环境时按单仓粒度执行 `git reflog expire --expire=7.days --all` 和 `git gc --prune=7.days`（可通过 `MULTICA_GC_REPO_PRUNE_AGE` 调整），前台操作到达时自动抢占中止。
