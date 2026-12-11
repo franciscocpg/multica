@@ -1,6 +1,7 @@
 package daemon
 
 import (
+	"context"
 	"log/slog"
 	"os"
 	"strings"
@@ -75,4 +76,55 @@ func workspaceRepoToSync(registry []RepoData, registeredURL string) RepoData {
 		}
 	}
 	return RepoData{URL: registeredURL}
+}
+
+type RepoTaskPrefetchPolicy string
+
+const (
+	RepoTaskPrefetchLazy  RepoTaskPrefetchPolicy = "lazy"
+	RepoTaskPrefetchEager RepoTaskPrefetchPolicy = "eager"
+)
+
+const repoTaskPrefetchEnv = "MULTICA_REPO_TASK_PREFETCH"
+
+func parseRepoTaskPrefetchPolicy(raw string) (RepoTaskPrefetchPolicy, bool) {
+	switch policy := RepoTaskPrefetchPolicy(strings.ToLower(strings.TrimSpace(raw))); policy {
+	case RepoTaskPrefetchLazy, RepoTaskPrefetchEager:
+		return policy, true
+	}
+	return "", false
+}
+
+func repoTaskPrefetchPolicyFromEnv(key string, fallback RepoTaskPrefetchPolicy) RepoTaskPrefetchPolicy {
+	raw := strings.TrimSpace(os.Getenv(key))
+	if raw == "" {
+		return fallback
+	}
+	policy, ok := parseRepoTaskPrefetchPolicy(raw)
+	if !ok {
+		slog.Warn("invalid task repo prefetch policy; using default",
+			"env", key, "value", raw, "default", string(fallback),
+			"allowed", []string{string(RepoTaskPrefetchLazy), string(RepoTaskPrefetchEager)})
+		return fallback
+	}
+	return policy
+}
+
+func (d *Daemon) shouldPrefetchTaskRepos() bool {
+	return d.cfg.RepoTaskPrefetch == RepoTaskPrefetchEager
+}
+
+func (d *Daemon) syncRepoDetachedFromCaller(ctx context.Context, workspaceID string, repo RepoData) error {
+	done := make(chan error, 1)
+	d.bgSyncs.Add(1)
+	go func() {
+		defer d.bgSyncs.Done()
+		done <- d.syncWorkspaceReposContext(context.WithoutCancel(ctx), workspaceID, []RepoData{repo})
+	}()
+	select {
+	case err := <-done:
+		return err
+	case <-ctx.Done():
+		return context.Cause(ctx)
+	}
 }
