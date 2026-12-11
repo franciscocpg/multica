@@ -405,6 +405,11 @@ Daemon behavior is configured via flags or environment variables:
 | GC artifact patterns | — | `MULTICA_GC_ARTIFACT_PATTERNS` | `node_modules,.next,.turbo` |
 | GC repo cache TTL (`.repos`) | — | `MULTICA_GC_REPO_TTL` | `720h` (30d; set `0` to disable) |
 | GC repo maintenance | — | `MULTICA_GC_REPO_MAINTENANCE_ENABLED` | `true` (set `false`/`0` to disable heavy Git maintenance only) |
+| GC repo maintenance prune age | — | `MULTICA_GC_REPO_PRUNE_AGE` | `7d` |
+| Repo cache partial clone (`--filter=blob:none`) | — | `MULTICA_REPO_PARTIAL_CLONE` | `true` (auto-falls back to full clone when unsupported) |
+| Repo prefetch when a workspace starts being watched | — | `MULTICA_REPO_PREFETCH` | `auto` (fetch only repos already cached for that workspace; `eager` clones the whole workspace repo list; `off` syncs nothing; other repos clone when a run first needs them) |
+| GC Codex session TTL (`~/.codex/multica-sessions/`) | — | `MULTICA_GC_CODEX_SESSION_TTL` | `336h` (14d; set `0` to disable) |
+| GC Claude orphan transcript TTL (`~/.claude/projects/`) | — | `MULTICA_GC_CLAUDE_SESSION_TTL` | `336h` (14d; set `0` to disable) |
 | GC Hermes memory TTL (per-agent `memories/`) | — | `MULTICA_GC_HERMES_MEMORY_TTL` | `2160h` (90d; set `0` to disable) |
 | GC Hermes session TTL (per-conversation `state.db`) | — | `MULTICA_GC_HERMES_SESSION_TTL` | `336h` (14d; set `0` to disable) |
 | GC task temp legacy TTL (pre-lock `multica-task-*`) | — | `MULTICA_GC_TASK_TEMP_LEGACY_TTL` | `0` (disabled; set a duration to opt in) |

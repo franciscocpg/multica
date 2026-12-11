@@ -214,6 +214,8 @@ cd ~/.multica/cursor-mcp-auth/<agent-id>/user-login/workdir && CURSOR_DATA_DIR=~
 
 守護程序為每個工作區的倉庫保留一份裸倉庫快取，位置在工作目錄根目錄下的 `.repos/<工作區 ID>/`。這臺電腦上同一工作區的執行共用這份快取：每次檢出從快取建立 git worktree，只拉取新提交，不重新克隆。Linux 和 Windows 上的 Codex 執行例外，會從快取得到一份 `.git` 在工作目錄內的獨立克隆，因為在 Codex 的 workspace-write 沙箱下，工作目錄外的 Git 後設資料是只讀的。
 
+守護程序在這臺電腦上的執行第一次需要某個倉庫時才克隆它。開始追蹤一個工作區時，只拉取該工作區已經快取的倉庫（`MULTICA_REPO_PREFETCH=auto`，預設值）。設為 `MULTICA_REPO_PREFETCH=eager` 會在這時克隆工作區清單中的所有倉庫，設為 `off` 則略過這一步。
+
 新快取目錄名稱採用倉庫名稱中最多 16 個 ASCII 字元加 12 位雜湊，避免過長的遠端位址拉長 Windows 上的 Git 後設資料路徑。同步或檢出時，既有快取若在清理失效記錄後沒有已註冊的 worktree，且目標目錄不存在，就會遷移至短名稱，保留全部內容，無須重新克隆。仍有 worktree 註冊的快取保留原路徑，確保關聯檢出繼續可用。遷移失敗時，守護程序會記錄警告並繼續使用既有快取，後續操作可重試遷移。
 
 快取在三個條件同時滿足時刪除：已經沒有工作區或專案引用這個倉庫，沒有剩餘 worktree，並且 30 天內沒有執行從它檢出。之後需要時會重新克隆。新建快取預設使用 `--filter=blob:none` 部分克隆（`MULTICA_REPO_PARTIAL_CLONE`，遠端不支援時自動回退完整克隆），拉取時執行 `git fetch --prune origin` 及時清理遠端已刪除分支。清理刪掉過期的 AI 代理分支後，守護程序會在該倉庫沒有活躍 worktree 或本地環境時按單倉粒度執行 `git reflog expire --expire=7.days --all` 和 `git gc --prune=7.days`（可透過 `MULTICA_GC_REPO_PRUNE_AGE` 調整），前台操作到達時自動搶佔中止。
