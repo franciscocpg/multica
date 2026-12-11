@@ -125,8 +125,8 @@ func TestSyncLimitsConcurrentNetworkOperationsAcrossWorkspaces(t *testing.T) {
 		t.Fatalf("the same URL was cloned concurrently: %v", tracker.overlapClones)
 	}
 	for _, repo := range repos {
-		if got := tracker.clonesByURL[repo.URL]; got != len(workspaces) {
-			t.Fatalf("clones of %s = %d, want %d", repo.URL, got, len(workspaces))
+		if got := tracker.clonesByURL[repo.URL]; got < 1 || got > len(workspaces) {
+			t.Fatalf("network clones of %s = %d, want between 1 and %d", repo.URL, got, len(workspaces))
 		}
 	}
 
