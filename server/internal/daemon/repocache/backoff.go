@@ -144,6 +144,10 @@ func (c *Cache) recordNetworkFailure(repoURL string, err error) urlFailure {
 }
 
 func (c *Cache) handleNetworkFailure(ctx context.Context, repoURL, operation string, firstLevel slog.Level, err error) {
+	if errors.Is(err, ErrSyncBackoff) {
+		c.logger.Debug("repo cache: skipping repository in backoff", "url", repoURL, "error", err)
+		return
+	}
 	if ctx.Err() != nil {
 		c.logger.Log(context.Background(), firstLevel, "repo cache: "+operation+" failed", "url", repoURL, "error", err)
 		return

@@ -377,6 +377,9 @@ func (c *Cache) cloneContext(ctx context.Context, workspaceID, repoURL, barePath
 		return err
 	}
 	defer cloneLock.Unlock()
+	if err := c.syncBackoff(repoURL); err != nil {
+		return err
+	}
 	if c.seedFromSiblingContext(ctx, workspaceID, repoURL, barePath) {
 		return nil
 	}
