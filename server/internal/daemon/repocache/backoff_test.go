@@ -4,8 +4,11 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -203,5 +206,38 @@ func TestChangedCATrustClearsBackoff(t *testing.T) {
 	}
 	if err := cache.syncBackoff(repoURL); err != nil {
 		t.Fatalf("new CA trust kept the backoff: %v", err)
+	}
+}
+
+func TestMissingRepositoryIsPermanentUnderNonEnglishLocale(t *testing.T) {
+	t.Setenv("LANG", "pt_BR.UTF-8")
+	t.Setenv("LC_ALL", "pt_BR.UTF-8")
+	t.Setenv("LANGUAGE", "pt_BR")
+	server := httptest.NewServer(http.NotFoundHandler())
+	t.Cleanup(server.Close)
+	cache, clock := newBackoffTestCache(t)
+	const workspaceID = "ws-locale"
+	repoURL := server.URL + "/private/repo.git"
+
+	if err := cache.Sync(workspaceID, []RepoInfo{{URL: repoURL}}); err == nil || errors.Is(err, ErrSyncBackoff) {
+		t.Fatalf("first Sync error = %v, want a missing repository failure", err)
+	}
+	err := cache.Sync(workspaceID, []RepoInfo{{URL: repoURL}})
+	var backoff *SyncBackoffError
+	if !errors.As(err, &backoff) || !backoff.Permanent || !backoff.RetryAt.Equal(clock.Now().Add(permanentFailureBackoff)) {
+		t.Fatalf("second Sync error = %v, want a permanent backoff until +6h", err)
+	}
+}
+
+func TestGitEnvForcesCLocale(t *testing.T) {
+	t.Setenv("LC_ALL", "pt_BR.UTF-8")
+	effective := ""
+	for _, entry := range gitEnv() {
+		if strings.HasPrefix(entry, "LC_ALL=") {
+			effective = entry
+		}
+	}
+	if effective != "LC_ALL=C" {
+		t.Fatalf("last LC_ALL entry = %q, want LC_ALL=C", effective)
 	}
 }
