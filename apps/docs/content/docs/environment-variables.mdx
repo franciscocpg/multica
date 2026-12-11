@@ -334,6 +334,7 @@ The daemon periodically cleans up run directories, repository caches, session re
 | `MULTICA_GC_REPO_PRUNE_AGE` | `7d` | Expiry horizon passed to `git reflog expire` and `git gc --prune` during bare repository maintenance |
 | `MULTICA_REPO_PARTIAL_CLONE` | `true` | Whether new bare repository caches clone with `--filter=blob:none` (falling back to a full clone when the remote does not support object filtering) |
 | `MULTICA_REPO_PREFETCH` | `auto` | Which repositories the daemon syncs when it starts watching a workspace: `auto` fetches only the repositories already cached for that workspace, `eager` clones the whole workspace repository list, `off` syncs nothing. Other repositories are cloned the first time a run needs them |
+| `MULTICA_REPO_TASK_PREFETCH` | `lazy` | Which repositories the daemon clones when a run starts: `lazy` clones nothing up front, and a repository is cloned when the agent first runs `multica repo checkout` for it; `eager` clones every repository of the run's project that is not cached yet, in the background |
 | `MULTICA_GC_CODEX_SESSION_TTL` | `14d` | How long Codex session records stay unused before removal; `0` keeps them |
 | `MULTICA_GC_CLAUDE_SESSION_TTL` | `14d` | How long orphan Claude Code project transcripts under `~/.claude/projects/` (or `$CLAUDE_CONFIG_DIR/projects/`) whose Multica task directory no longer exists stay unused before removal; `0` keeps them |
 | `MULTICA_GC_HERMES_SESSION_TTL` | `14d` | How long Hermes session records stay unused before removal; `0` keeps them |
