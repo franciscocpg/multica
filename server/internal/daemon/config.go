@@ -70,6 +70,7 @@ const (
 	DefaultWorkspaceSyncMaxBackoff              = 30 * time.Minute
 	DefaultHealthPort                           = 19514
 	DefaultMaxConcurrentTasks                   = 20
+	DefaultRepoCacheSyncConcurrency             = 2
 	DefaultGCInterval                           = 2 * time.Hour
 	DefaultGCTTL                                = 24 * time.Hour          // 1 day — AI-coding issues rarely stay open long
 	DefaultGCCompletedTaskTTL                   = 14 * 24 * time.Hour     // 14 days — bound completed issue-task env retention on every server; see the MULTICA_GC_COMPLETED_TASK_TTL comment in LoadConfig
@@ -173,6 +174,7 @@ type Config struct {
 	AutoUpdateEnabled              bool                  // periodically check for a newer CLI release and self-update when idle (default: true on Multica Cloud, false on self-host)
 	AutoUpdateCheckInterval        time.Duration         // how often the auto-update loop polls for a new release (default: 6h)
 	AutoReloadEnabled              bool                  // restart when the multica binary on disk no longer matches the running version (default: true for CLI-launched daemons)
+	RepoCacheSyncConcurrency       int
 	PollInterval                   time.Duration
 	WSClaimPollInterval            time.Duration // upper bound for healthy WS batch-claim safety polls; actual sleeps use downward-only jitter
 	HeartbeatInterval              time.Duration
@@ -677,6 +679,13 @@ func LoadConfig(overrides Overrides) (Config, error) {
 		gcRepoMaintenancePruneAge = DefaultGCRepoMaintenancePruneAge
 	}
 	repoCachePartialClone := boolFromEnv("MULTICA_REPO_PARTIAL_CLONE", DefaultRepoCachePartialClone)
+	repoCacheSyncConcurrency, err := intFromEnv("MULTICA_REPO_SYNC_CONCURRENCY", DefaultRepoCacheSyncConcurrency)
+	if err != nil {
+		return Config{}, err
+	}
+	if repoCacheSyncConcurrency <= 0 {
+		repoCacheSyncConcurrency = DefaultRepoCacheSyncConcurrency
+	}
 	gcArtifactPatterns := patternsFromEnv("MULTICA_GC_ARTIFACT_PATTERNS", DefaultGCArtifactPatterns)
 
 	// Auto-update config: default -> env override -> CLI override.
@@ -734,6 +743,7 @@ func LoadConfig(overrides Overrides) (Config, error) {
 		GCRepoMaintenanceEnabled:        gcRepoMaintenanceEnabled,
 		GCRepoMaintenancePruneAge:       gcRepoMaintenancePruneAge,
 		RepoCachePartialClone:           repoCachePartialClone,
+		RepoCacheSyncConcurrency:        repoCacheSyncConcurrency,
 		GCCodexSessionTTL:               gcCodexSessionTTL,
 		GCClaudeSessionTTL:              gcClaudeSessionTTL,
 		GCHermesMemoryTTL:               gcHermesMemoryTTL,

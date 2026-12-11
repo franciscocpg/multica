@@ -333,6 +333,7 @@ The daemon periodically cleans up run directories, repository caches, session re
 | `MULTICA_GC_REPO_MAINTENANCE_ENABLED` | `true` | Whether to run `git reflog expire` and `git gc` on an idle repository cache after stale agent branches are removed; `false` turns off only this step |
 | `MULTICA_GC_REPO_PRUNE_AGE` | `7d` | Expiry horizon passed to `git reflog expire` and `git gc --prune` during bare repository maintenance |
 | `MULTICA_REPO_PARTIAL_CLONE` | `true` | Whether new bare repository caches clone with `--filter=blob:none` (falling back to a full clone when the remote does not support object filtering) |
+| `MULTICA_REPO_SYNC_CONCURRENCY` | `2` | Maximum number of repository cache clones and fetches that run over the network at the same time, across all workspaces. A repository is never cloned from the network for two workspaces at once. Values `0` or below use the default |
 | `MULTICA_GC_CODEX_SESSION_TTL` | `14d` | How long Codex session records stay unused before removal; `0` keeps them |
 | `MULTICA_GC_CLAUDE_SESSION_TTL` | `14d` | How long orphan Claude Code project transcripts under `~/.claude/projects/` (or `$CLAUDE_CONFIG_DIR/projects/`) whose Multica task directory no longer exists stay unused before removal; `0` keeps them |
 | `MULTICA_GC_HERMES_SESSION_TTL` | `14d` | How long Hermes session records stay unused before removal; `0` keeps them |
