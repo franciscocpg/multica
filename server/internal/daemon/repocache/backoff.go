@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/url"
 	"regexp"
 	"strings"
 	"time"
@@ -101,7 +102,15 @@ func transientBackoff(attempts int) time.Duration {
 }
 
 func backoffKey(repoURL string) string {
-	return legacyBareDirName(repoURL)
+	return legacyBareDirName(repoURL) + "\x00" + httpCredentials(repoURL)
+}
+
+func httpCredentials(repoURL string) string {
+	parsed, err := url.Parse(strings.TrimSpace(repoURL))
+	if err != nil || parsed.User == nil || !strings.HasPrefix(strings.ToLower(parsed.Scheme), "http") {
+		return ""
+	}
+	return parsed.User.String()
 }
 
 func (c *Cache) currentTime() time.Time {

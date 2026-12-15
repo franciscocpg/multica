@@ -116,6 +116,26 @@ func TestBackoffIsSharedByEquivalentURLs(t *testing.T) {
 	}
 }
 
+func TestBackoffIsSeparateForDifferentURLCredentials(t *testing.T) {
+	t.Parallel()
+	cache, _ := newBackoffTestCache(t)
+	denied := errors.New("fatal: Authentication failed for 'https://example.com/org/repo.git/'")
+	cache.recordNetworkFailure("https://first:expired@example.com/org/repo.git", denied)
+
+	if err := cache.syncBackoff(context.Background(), "https://first:expired@example.com/org/repo"); !errors.Is(err, ErrSyncBackoff) {
+		t.Fatalf("syncBackoff for the failing credentials = %v, want ErrSyncBackoff", err)
+	}
+	for _, repoURL := range []string{
+		"https://second:valid@example.com/org/repo.git",
+		"https://first:renewed@example.com/org/repo.git",
+		"https://example.com/org/repo.git",
+	} {
+		if err := cache.syncBackoff(context.Background(), repoURL); err != nil {
+			t.Errorf("failure of other credentials blocked %s: %v", repoURL, err)
+		}
+	}
+}
+
 func TestCancelledNetworkFailureIsNotRecorded(t *testing.T) {
 	t.Parallel()
 	cache, _ := newBackoffTestCache(t)
