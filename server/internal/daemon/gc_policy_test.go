@@ -702,6 +702,47 @@ func TestLoadConfig_NewGCSettings(t *testing.T) {
 	}
 }
 
+func TestLoadConfig_RepoCacheGitTimeouts(t *testing.T) {
+	for _, tc := range []struct {
+		name, stall, ceiling   string
+		wantStall, wantCeiling time.Duration
+	}{
+		{"defaults", "", "", 5 * time.Minute, 2 * time.Hour},
+		{"overrides", "90s", "1d", 90 * time.Second, 24 * time.Hour},
+		{"non-positive falls back", "0", "-1h", 5 * time.Minute, 2 * time.Hour},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			stageFakeAgent(t)
+			redirectTestHome(t, t.TempDir())
+			t.Setenv("SHELL", filepath.Join(t.TempDir(), "missing-shell"))
+			t.Setenv("MULTICA_REPO_GIT_STALL_TIMEOUT", tc.stall)
+			t.Setenv("MULTICA_REPO_GIT_TIMEOUT", tc.ceiling)
+
+			cfg, err := LoadConfig(Overrides{ServerURL: "http://localhost:0", WorkspacesRoot: t.TempDir()})
+			if err != nil {
+				t.Fatalf("LoadConfig: %v", err)
+			}
+			if cfg.RepoCacheGitStallTimeout != tc.wantStall {
+				t.Errorf("RepoCacheGitStallTimeout = %s, want %s", cfg.RepoCacheGitStallTimeout, tc.wantStall)
+			}
+			if cfg.RepoCacheGitTimeout != tc.wantCeiling {
+				t.Errorf("RepoCacheGitTimeout = %s, want %s", cfg.RepoCacheGitTimeout, tc.wantCeiling)
+			}
+		})
+	}
+}
+
+func TestLoadConfig_RejectsInvalidRepoCacheGitTimeout(t *testing.T) {
+	stageFakeAgent(t)
+	redirectTestHome(t, t.TempDir())
+	t.Setenv("SHELL", filepath.Join(t.TempDir(), "missing-shell"))
+	t.Setenv("MULTICA_REPO_GIT_STALL_TIMEOUT", "soon")
+
+	if _, err := LoadConfig(Overrides{ServerURL: "http://localhost:0", WorkspacesRoot: t.TempDir()}); err == nil || !strings.Contains(err.Error(), "MULTICA_REPO_GIT_STALL_TIMEOUT") {
+		t.Fatalf("LoadConfig error = %v, want an invalid MULTICA_REPO_GIT_STALL_TIMEOUT error", err)
+	}
+}
+
 func runGitOutputForGC(t *testing.T, dir string, args ...string) string {
 	t.Helper()
 	cmdArgs := append([]string{"-C", dir}, args...)
