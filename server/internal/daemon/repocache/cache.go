@@ -450,7 +450,7 @@ func (c *Cache) SyncContext(ctx context.Context, workspaceID string, repos []Rep
 		if err != nil {
 			return err
 		}
-		if err := c.syncBackoff(repo.URL); err != nil {
+		if err := c.syncBackoff(ctx, repo.URL); err != nil {
 			unlock()
 			c.logger.Debug("repo cache: skipping repository in backoff", "url", repo.URL, "error", err)
 			if firstErr == nil {

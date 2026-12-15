@@ -14,6 +14,7 @@ const (
 	initialTransientBackoff = time.Minute
 	maxTransientBackoff     = time.Hour
 	permanentFailureBackoff = 6 * time.Hour
+	checkoutRetryDelay      = time.Minute
 )
 
 var ErrSyncBackoff = errors.New("repository sync is backing off after a failure")
@@ -36,9 +37,21 @@ func (e *SyncBackoffError) Is(target error) bool { return target == ErrSyncBacko
 
 func (e *SyncBackoffError) Unwrap() error { return e.Err }
 
+type checkoutRequestKey struct{}
+
+func WithCheckoutRequest(ctx context.Context, repoURL string) context.Context {
+	return context.WithValue(ctx, checkoutRequestKey{}, backoffKey(repoURL))
+}
+
+func IsCheckoutRequest(ctx context.Context, repoURL string) bool {
+	requested, ok := ctx.Value(checkoutRequestKey{}).(string)
+	return ok && requested == backoffKey(repoURL)
+}
+
 type urlFailure struct {
 	attempts  int
 	permanent bool
+	failedAt  time.Time
 	retryAt   time.Time
 	lastErr   error
 }
@@ -98,14 +111,21 @@ func (c *Cache) currentTime() time.Time {
 	return time.Now()
 }
 
-func (c *Cache) syncBackoff(repoURL string) error {
+func (c *Cache) syncBackoff(ctx context.Context, repoURL string) error {
 	c.failuresMu.Lock()
 	defer c.failuresMu.Unlock()
 	failure, ok := c.failures[backoffKey(repoURL)]
-	if !ok || !c.currentTime().Before(failure.retryAt) {
+	if !ok {
 		return nil
 	}
-	return &SyncBackoffError{RetryAt: failure.retryAt, Permanent: failure.permanent, Err: failure.lastErr}
+	retryAt := failure.retryAt
+	if IsCheckoutRequest(ctx, repoURL) {
+		retryAt = failure.failedAt.Add(checkoutRetryDelay)
+	}
+	if !c.currentTime().Before(retryAt) {
+		return nil
+	}
+	return &SyncBackoffError{RetryAt: retryAt, Permanent: failure.permanent, Err: failure.lastErr}
 }
 
 func (c *Cache) recordNetworkSuccess(repoURL string) {
@@ -139,7 +159,8 @@ func (c *Cache) recordNetworkFailure(repoURL string, err error) urlFailure {
 	if !failure.permanent {
 		delay = transientBackoff(failure.attempts)
 	}
-	failure.retryAt = c.currentTime().Add(delay)
+	failure.failedAt = c.currentTime()
+	failure.retryAt = failure.failedAt.Add(delay)
 	return *failure
 }
 
