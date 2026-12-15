@@ -111,7 +111,7 @@ func TestBackoffIsSharedByEquivalentURLs(t *testing.T) {
 	t.Parallel()
 	cache, _ := newBackoffTestCache(t)
 	cache.recordNetworkFailure("git@example.com:org/repo.git", errors.New("Connection reset"))
-	if err := cache.syncBackoff("https://example.com/org/repo"); !errors.Is(err, ErrSyncBackoff) {
+	if err := cache.syncBackoff(context.Background(), "https://example.com/org/repo"); !errors.Is(err, ErrSyncBackoff) {
 		t.Fatalf("syncBackoff for equivalent URL = %v, want ErrSyncBackoff", err)
 	}
 }
@@ -122,7 +122,7 @@ func TestCancelledNetworkFailureIsNotRecorded(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	cache.handleNetworkFailure(ctx, "https://example.com/org/repo.git", "clone", slog.LevelError, context.Canceled)
-	if err := cache.syncBackoff("https://example.com/org/repo.git"); err != nil {
+	if err := cache.syncBackoff(context.Background(), "https://example.com/org/repo.git"); err != nil {
 		t.Fatalf("cancelled clone put the URL in backoff: %v", err)
 	}
 }
@@ -156,6 +156,41 @@ func TestSyncSkipsRepositoryInBackoffWithoutRunningGit(t *testing.T) {
 	}
 }
 
+func TestCheckoutRequestRetriesPermanentFailureAfterOneMinute(t *testing.T) {
+	t.Parallel()
+	cache, clock := newBackoffTestCache(t)
+	const workspaceID = "ws-checkout"
+	repoURL := filepath.Join(t.TempDir(), "restored-repo")
+	cache.recordNetworkFailure(repoURL, errors.New("remote: Repository not found."))
+	createTestRepoAt(t, repoURL)
+	repos := []RepoInfo{{URL: repoURL}}
+	checkout := WithCheckoutRequest(context.Background(), repoURL)
+
+	err := cache.SyncContext(checkout, workspaceID, repos)
+	var backoff *SyncBackoffError
+	if !errors.As(err, &backoff) || !backoff.Permanent || !backoff.RetryAt.Equal(clock.Now().Add(time.Minute)) {
+		t.Fatalf("checkout right after the failure = %v, want a permanent backoff until +1m", err)
+	}
+
+	clock.Advance(time.Minute)
+	if err := cache.SyncContext(context.Background(), workspaceID, repos); !errors.Is(err, ErrSyncBackoff) {
+		t.Fatalf("automatic sync after 1m = %v, want ErrSyncBackoff", err)
+	}
+	otherCheckout := WithCheckoutRequest(context.Background(), "https://example.com/org/other.git")
+	if err := cache.SyncContext(otherCheckout, workspaceID, repos); !errors.Is(err, ErrSyncBackoff) {
+		t.Fatalf("checkout of another repository after 1m = %v, want ErrSyncBackoff", err)
+	}
+	if err := cache.SyncContext(checkout, workspaceID, repos); err != nil {
+		t.Fatalf("checkout after 1m failed: %v", err)
+	}
+	if cache.Lookup(workspaceID, repoURL) == "" {
+		t.Fatal("checkout after 1m did not cache the repository")
+	}
+	if err := cache.syncBackoff(context.Background(), repoURL); err != nil {
+		t.Fatalf("successful checkout left the URL in backoff: %v", err)
+	}
+}
+
 func TestSyncBacksOffFailingCloneAndResetsOnSuccess(t *testing.T) {
 	t.Parallel()
 	cache, clock := newBackoffTestCache(t)
@@ -179,7 +214,7 @@ func TestSyncBacksOffFailingCloneAndResetsOnSuccess(t *testing.T) {
 	if err := cache.Sync(workspaceID, []RepoInfo{{URL: repoURL}}); err != nil {
 		t.Fatalf("Sync after the repository appeared failed: %v", err)
 	}
-	if err := cache.syncBackoff(repoURL); err != nil {
+	if err := cache.syncBackoff(context.Background(), repoURL); err != nil {
 		t.Fatalf("successful clone left the URL in backoff: %v", err)
 	}
 	failure := cache.recordNetworkFailure(repoURL, errors.New("Connection reset"))
@@ -197,14 +232,14 @@ func TestChangedCATrustClearsBackoff(t *testing.T) {
 	if err := cache.SetExtraCACerts(""); err != nil {
 		t.Fatal(err)
 	}
-	if err := cache.syncBackoff(repoURL); !errors.Is(err, ErrSyncBackoff) {
+	if err := cache.syncBackoff(context.Background(), repoURL); !errors.Is(err, ErrSyncBackoff) {
 		t.Fatalf("unchanged CA trust cleared the backoff: %v", err)
 	}
 	_, caPEM := newServerCert(t, "backoff-ca")
 	if err := cache.SetExtraCACerts(caPEM); err != nil {
 		t.Skipf("extra CA certificates unsupported here: %v", err)
 	}
-	if err := cache.syncBackoff(repoURL); err != nil {
+	if err := cache.syncBackoff(context.Background(), repoURL); err != nil {
 		t.Fatalf("new CA trust kept the backoff: %v", err)
 	}
 }
