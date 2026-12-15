@@ -4432,7 +4432,8 @@ func (d *Daemon) ensureRepoReady(ctx context.Context, workspaceID, repoURL strin
 		return registeredURL, nil
 	}
 
-	syncErr := d.syncRepoDetachedFromCaller(ctx, workspaceID, workspaceRepoToSync(resp.Repos, registeredURL))
+	checkoutCtx := repocache.WithCheckoutRequest(ctx, registeredURL)
+	syncErr := d.syncRepoDetachedFromCaller(checkoutCtx, workspaceID, workspaceRepoToSync(resp.Repos, registeredURL))
 	if err := ctx.Err(); err != nil {
 		return "", context.Cause(ctx)
 	}
