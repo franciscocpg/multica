@@ -77,6 +77,10 @@ func (c *Cache) SetExtraCACerts(pemCerts string) error {
 	if err != nil {
 		return err
 	}
+	if !bytes.Equal(extra, c.extraCA) {
+		c.extraCA = extra
+		c.clearNetworkFailures()
+	}
 
 	if len(extra) == 0 {
 		caState.Store(&caBundleState{path: path})

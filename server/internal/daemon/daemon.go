@@ -4510,7 +4510,8 @@ func (d *Daemon) ensureRepoReady(ctx context.Context, workspaceID, repoURL strin
 		return registeredURL, nil
 	}
 
-	syncErr := d.syncWorkspaceReposContext(ctx, workspaceID, resp.Repos)
+	checkoutCtx := repocache.WithCheckoutRequest(ctx, registeredURL)
+	syncErr := d.syncWorkspaceReposContext(checkoutCtx, workspaceID, resp.Repos)
 	if err := ctx.Err(); err != nil {
 		return "", context.Cause(ctx)
 	}

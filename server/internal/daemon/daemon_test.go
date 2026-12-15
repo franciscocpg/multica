@@ -5386,6 +5386,50 @@ func TestEnsureRepoReadyKeepsSyncFailureDespiteConcurrentSuccess(t *testing.T) {
 	}
 }
 
+type checkoutRequestRepoCache struct {
+	*repocache.Cache
+	requested map[string]bool
+}
+
+func (c *checkoutRequestRepoCache) SyncContext(ctx context.Context, _ string, repos []repocache.RepoInfo) error {
+	for _, repo := range repos {
+		c.requested[repo.URL] = repocache.IsCheckoutRequest(ctx, repo.URL)
+	}
+	return errors.New("git clone --bare: remote: Repository not found")
+}
+
+func TestEnsureRepoReadyMarksOnlyTheRequestedRepoAsCheckout(t *testing.T) {
+	t.Parallel()
+
+	const (
+		requestedURL = "https://example.com/team/app.git"
+		otherURL     = "https://example.com/team/other.git"
+	)
+	d := newRepoReadyTestDaemon(t, func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(WorkspaceReposResponse{
+			WorkspaceID:  "ws-1",
+			Repos:        []RepoData{{URL: otherURL}, {URL: requestedURL}},
+			ReposVersion: "v1",
+		})
+	})
+	cache := &checkoutRequestRepoCache{
+		Cache:     repocache.New(t.TempDir(), slog.Default()),
+		requested: make(map[string]bool),
+	}
+	d.repoCache = cache
+	d.workspaces["ws-1"] = newWorkspaceState("ws-1", nil, "", nil, nil)
+
+	if _, err := d.ensureRepoReady(context.Background(), "ws-1", requestedURL); err == nil {
+		t.Fatal("ensureRepoReady succeeded, want the sync failure")
+	}
+	if !cache.requested[requestedURL] {
+		t.Fatal("requested repository was synced without the checkout request mark")
+	}
+	if cache.requested[otherURL] {
+		t.Fatal("repository nobody requested was marked as a checkout request")
+	}
+}
+
 // repoRefreshWaitContext reports when ensureRepoReady reaches the cancellable
 // lock wait, after recording whether the repo was cached on entry.
 type repoRefreshWaitContext struct {
