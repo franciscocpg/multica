@@ -45,6 +45,8 @@ func TestSyncSerializesColdClonesAcrossWorkspaces(t *testing.T) {
 	defer remote.Close()
 
 	cache := New(t.TempDir(), testLogger())
+	clock := newFakeClock()
+	cache.now = clock.Now
 	// Each workspace registers the same repository under its own Git user.
 	repoURL := func(workspace string) string {
 		return strings.Replace(remote.URL, "://", "://"+workspace+":"+workspace+"@", 1) + "/repo.git"
@@ -87,6 +89,7 @@ func TestSyncSerializesColdClonesAcrossWorkspaces(t *testing.T) {
 	if err := <-second; err != nil {
 		t.Fatalf("second clone after failure: %v", err)
 	}
+	clock.Advance(initialTransientBackoff)
 	if err := syncRepo(ctx, "first"); err != nil {
 		t.Fatalf("retry first clone: %v", err)
 	}

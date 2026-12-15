@@ -186,6 +186,10 @@ type Cache struct {
 	repoLocks    sync.Map // barePath -> *repoLock
 	cloneLocks   sync.Map // bareDirName(remote URL) -> *repoLock, across workspaces
 	caMu         sync.Mutex
+	extraCA      []byte
+	now          func() time.Time
+	failuresMu   sync.Mutex
+	failures     map[string]*urlFailure
 	partialClone atomic.Bool
 }
 
@@ -428,6 +432,14 @@ func (c *Cache) SyncContext(ctx context.Context, workspaceID string, repos []Rep
 		if err != nil {
 			return err
 		}
+		if err := c.syncBackoff(ctx, repo.URL); err != nil {
+			unlock()
+			c.logger.Debug("repo cache: skipping repository in backoff", "url", repo.URL, "error", err)
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
+		}
 		barePath, err := c.prepareBarePathContext(ctx, workspaceID, repo.URL)
 		if err != nil {
 			unlock()
@@ -441,10 +453,12 @@ func (c *Cache) SyncContext(ctx context.Context, workspaceID string, repos []Rep
 			c.logger.Info("repo cache: fetching", "url", repo.URL, "path", barePath)
 			c.configureRepoCABundleLogged(ctx, barePath)
 			if err := gitFetchContext(ctx, barePath); err != nil {
-				c.logger.Warn("repo cache: fetch failed", "url", repo.URL, "error", err)
+				c.handleNetworkFailure(ctx, repo.URL, "fetch", slog.LevelWarn, err)
 				if firstErr == nil {
 					firstErr = err
 				}
+			} else {
+				c.recordNetworkSuccess(repo.URL)
 			}
 		} else {
 			// Keep each workspace's origin and objects separate while giving
@@ -457,10 +471,12 @@ func (c *Cache) SyncContext(ctx context.Context, workspaceID string, repos []Rep
 			}
 			c.logger.Info("repo cache: cloning", "url", repo.URL, "path", barePath, "partial_clone", c.partialClone.Load())
 			if err := gitCloneBareWithOptionsContext(ctx, repo.URL, barePath, c.partialClone.Load(), c.logger); err != nil {
-				c.logger.Error("repo cache: clone failed", "url", repo.URL, "error", err)
+				c.handleNetworkFailure(ctx, repo.URL, "clone", slog.LevelError, err)
 				if firstErr == nil {
 					firstErr = err
 				}
+			} else {
+				c.recordNetworkSuccess(repo.URL)
 			}
 			cloneLock.Unlock()
 		}
