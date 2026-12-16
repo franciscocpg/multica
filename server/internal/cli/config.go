@@ -136,6 +136,8 @@ type CLIConfig struct {
 	// DefaultCodexHandshakeTimeout.
 	CodexHandshakeTimeout string `json:"codex_handshake_timeout,omitempty"`
 
+	CodexHome string `json:"codex_home,omitempty"`
+
 	// DisableAutoUpdate, when true, turns off the daemon's periodic CLI
 	// self-update poll. Only a single direction is persistable — the
 	// --no-auto-update flag is likewise one-way — because the env/default

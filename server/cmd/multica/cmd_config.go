@@ -48,6 +48,7 @@ var configSetSupportedKeys = []string{
 	"agent_tool_watchdog",
 	"codex_semantic_inactivity_timeout",
 	"codex_handshake_timeout",
+	"codex_home",
 	"disable_auto_update",
 	"auto_update_check_interval",
 	"disable_auto_reload",
@@ -62,11 +63,11 @@ var configSetCmd = &cobra.Command{
 		"device_name, runtime_name, workspaces_root, max_concurrent_tasks, poll_interval, ws_claim_poll_interval, " +
 		"daemon_log_max_size_mb, daemon_log_max_backups, daemon_log_max_age_days, " +
 		"heartbeat_interval, agent_timeout, agent_idle_watchdog, agent_tool_watchdog, " +
-		"codex_semantic_inactivity_timeout, codex_handshake_timeout, " +
+		"codex_semantic_inactivity_timeout, codex_handshake_timeout, codex_home, " +
 		"disable_auto_update, auto_update_check_interval, disable_auto_reload, disable_tls_mlkem, log_level.\n\n" +
 		"The daemon keys (device_name, runtime_name, workspaces_root, max_concurrent_tasks, " +
 		"poll_interval, ws_claim_poll_interval, heartbeat_interval, agent_timeout, agent_idle_watchdog, agent_tool_watchdog, " +
-		"codex_semantic_inactivity_timeout, codex_handshake_timeout, " +
+		"codex_semantic_inactivity_timeout, codex_handshake_timeout, codex_home, " +
 		"disable_auto_update, auto_update_check_interval, disable_auto_reload) mirror their " +
 		"--flag / env counterparts and are read by `daemon start` when " +
 		"neither the flag nor the env var is set. " +
@@ -74,6 +75,7 @@ var configSetCmd = &cobra.Command{
 		"The daemon_log_max_size_mb, daemon_log_max_backups, and daemon_log_max_age_days keys " +
 		"take positive integers (MB, files, and days). Valid MULTICA_DAEMON_LOG_MAX_* env values " +
 		"override them; invalid env values fall back to config.json, then defaults (20 MB, 5 files, 30 days). " +
+		"codex_home takes an existing directory. Restart the daemon to apply. The CODEX_HOME env var overrides it, and the default is ~/.codex. " +
 		"Duration keys take a Go duration (e.g. '10s', '500ms', '1m30s'); " +
 		"most keys require a positive value, while agent_timeout, agent_idle_watchdog, " +
 		"and agent_tool_watchdog also accept '0s' to disable their limit. " +
@@ -129,6 +131,7 @@ func runConfigShow(cmd *cobra.Command, _ []string) error {
 	fmt.Fprintf(os.Stdout, "%-34s %s\n", "agent_tool_watchdog:", valueOrDefault(cfg.AgentToolWatchdog, "(not set)"))
 	fmt.Fprintf(os.Stdout, "%-34s %s\n", "codex_semantic_inactivity_timeout:", valueOrDefault(cfg.CodexSemanticInactivityTimeout, "(not set)"))
 	fmt.Fprintf(os.Stdout, "%-34s %s\n", "codex_handshake_timeout:", valueOrDefault(cfg.CodexHandshakeTimeout, "(not set)"))
+	fmt.Fprintf(os.Stdout, "%-34s %s\n", "codex_home:", valueOrDefault(cfg.CodexHome, "(not set)"))
 	fmt.Fprintf(os.Stdout, "%-34s %t\n", "disable_auto_update:", cfg.DisableAutoUpdate)
 	fmt.Fprintf(os.Stdout, "%-34s %s\n", "auto_update_check_interval:", valueOrDefault(cfg.AutoUpdateCheckInterval, "(not set)"))
 	fmt.Fprintf(os.Stdout, "%-34s %t\n", "disable_auto_reload:", cfg.DisableAutoReload)
@@ -157,8 +160,11 @@ func runConfigSet(cmd *cobra.Command, args []string) error {
 	}
 
 	storedValue := value
-	if key == "workspaces_root" {
+	switch key {
+	case "workspaces_root":
 		storedValue = cfg.WorkspacesRoot
+	case "codex_home":
+		storedValue = cfg.CodexHome
 	}
 	fmt.Fprintf(os.Stderr, "Set %s = %s\n", key, storedValue)
 	return nil
@@ -287,6 +293,22 @@ func applyConfigSet(cfg *cli.CLIConfig, key, value string) error {
 		if err := assignPositiveDuration(&cfg.CodexHandshakeTimeout, key, value); err != nil {
 			return err
 		}
+	case "codex_home":
+		value = strings.TrimSpace(value)
+		if value == "" {
+			cfg.CodexHome = ""
+			return nil
+		}
+		home, err := filepath.Abs(value)
+		if err != nil {
+			return fmt.Errorf("resolve codex_home: %w", err)
+		}
+		if info, err := os.Stat(home); err != nil {
+			return fmt.Errorf("codex_home must be an existing directory: %w", err)
+		} else if !info.IsDir() {
+			return fmt.Errorf("codex_home must be an existing directory (got %s)", home)
+		}
+		cfg.CodexHome = home
 	case "disable_auto_update":
 		if err := assignBool(&cfg.DisableAutoUpdate, key, value); err != nil {
 			return err

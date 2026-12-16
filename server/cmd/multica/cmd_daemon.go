@@ -1029,6 +1029,24 @@ func buildDaemonStartArgs(cmd *cobra.Command) []string {
 	return args
 }
 
+func applyDaemonCodexHome(configured string, logger *slog.Logger) error {
+	configured = strings.TrimSpace(configured)
+	if configured == "" || strings.TrimSpace(os.Getenv("CODEX_HOME")) != "" {
+		return nil
+	}
+	if info, err := os.Stat(configured); err != nil {
+		logger.Error("configured codex_home is not accessible; Codex tasks will not find a login", "codex_home", configured, "error", err)
+	} else if !info.IsDir() {
+		logger.Error("configured codex_home is not a directory; Codex tasks will not find a login", "codex_home", configured)
+	} else {
+		logger.Info("using configured Codex home", "codex_home", configured)
+	}
+	if err := os.Setenv("CODEX_HOME", configured); err != nil {
+		return fmt.Errorf("set CODEX_HOME from codex_home: %w", err)
+	}
+	return nil
+}
+
 func runDaemonForeground(cmd *cobra.Command) error {
 	util.EnsureHiddenConsole()
 
@@ -1075,6 +1093,10 @@ func runDaemonForeground(cmd *cobra.Command) error {
 		// slog default through the rotator, so every log line — including
 		// LoadConfig's slog.Warn below — is captured and rotated.
 		logger = logger_pkg.NewWriterLoggerDefault("daemon", logRotator, logLevel, true)
+	}
+
+	if err := applyDaemonCodexHome(fileCfg.CodexHome, logger); err != nil {
+		return err
 	}
 
 	serverURL := resolveDaemonServerURL(cmd, profile)
